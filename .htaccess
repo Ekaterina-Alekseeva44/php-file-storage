@@ -1,0 +1,11 @@
+# Сначала отдаём интерфейс (index.html), API идёт через index.php
+DirectoryIndex index.html index.php
+
+RewriteEngine On
+# Запрос к корню каталога (например /build09.02/ или /) — отдаём интерфейс
+RewriteRule ^$ index.html [L]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^(.*)$ index.php [QSA,L]
+
+

@@ -1,0 +1,822 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8" /><link
+            rel="preconnect" href="https://fonts.googleapis.com"><link
+            rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link
+            href="https://fonts.googleapis.com/css2?family=Montserrat:wght@100;500;700&display=swap"
+            rel="stylesheet"><base href="./"><title>MyFiles</title><link
+            href="./static/css/1.6eabaa25.chunk.css" rel="stylesheet"><link
+            href="./static/css/main.b8eda791.chunk.css"
+            rel="stylesheet"><style>
+            #auth-bar { padding: 8px 16px; background: #1a1a2e; color: #eee; font-family: Montserrat,sans-serif; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+            #auth-bar a { color: #78c7ff; text-decoration: none; margin: 0 8px; }
+            #auth-bar a:hover { text-decoration: underline; }
+            #auth-bar .role { font-weight: 700; color: #a8e6cf; }
+            #auth-bar .user-email { margin-right: 12px; }
+            #auth-bar button { background: #4a5568; color: #fff; border: none; padding: 6px 12px; cursor: pointer; border-radius: 4px; font-size: 14px; }
+            #auth-bar button:hover { background: #5a6578; }
+            #auth-bar .auth-form { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: 8px; }
+            #auth-bar .auth-form input { padding: 6px 10px; border: 1px solid #4a5568; border-radius: 4px; }
+            #auth-bar .auth-form button { padding: 6px 12px; }
+            #auth-bar .auth-msg { font-size: 14px; margin-left: 8px; }
+            #root { display: none !important; }
+            #backend-app { padding: 16px; font-family: Montserrat,sans-serif; }
+            #backend-app .topbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+            #backend-app .tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+            #backend-app .tab-btn { padding: 8px 12px; border: 1px solid #cdd3dc; background: #fff; cursor: pointer; border-radius: 6px; }
+            #backend-app .tab-btn.active { background: #1f67d2; color: #fff; border-color: #1f67d2; }
+            #backend-app table { width: 100%; border-collapse: collapse; background: #fff; }
+            #backend-app th, #backend-app td { text-align: left; padding: 10px; border-bottom: 1px solid #eceff4; }
+            #backend-app .msg { min-height: 20px; margin: 8px 0; color: #b00020; }
+            </style></head><body><div id="auth-bar">Загрузка...</div><div
+            id="root"></div><script>
+            (function(){
+              var bar = document.getElementById('auth-bar');
+              var api = (location.pathname.indexOf('/build20.02/') === 0 || location.pathname === '/build20.02') ? '/build20.02' : '';
+              function showLoggedOut() {
+                window.__CURRENT_USER_ID = 0;
+                bar.innerHTML = '<span>Вы не авторизованы.</span> ' +
+                  '<button type="button" onclick="window.showLoginForm()">Войти</button> ' +
+                  '<button type="button" onclick="window.showRegisterForm()">Регистрация</button>' +
+                  '<div id="auth-form-box"></div>';
+              }
+              function showLoggedIn(data) {
+                window.__CURRENT_USER_ID = Number((data && data.id) || 0);
+                var roleText = (data.role === 'admin') ? 'Администратор' : 'Пользователь';
+                var adminBtn = (data.role === 'admin') ? ' <button type="button" onclick="window.showAdminUsers()">Управление пользователями</button>' : '';
+                bar.innerHTML = '<span class="user-email">Вы вошли как <strong>' + (data.email || '') + '</strong>. <span class="role">Роль: ' + roleText + '</span></span>' + adminBtn + ' <button type="button" onclick="window.authLogout()">Выйти</button>';
+              }
+              window.showAdminUsers = function() {
+                var box = document.getElementById('auth-form-box');
+                if (!box) { bar.insertAdjacentHTML('beforeend', '<div id="auth-form-box"></div>'); box = document.getElementById('auth-form-box'); }
+                box.innerHTML = '<p>Загрузка...</p>';
+                fetch('/admin/users/list', { method: 'GET', credentials: 'include' })
+                  .then(function(r){ return r.json(); })
+                  .then(function(users){
+                    if (users.error) { box.innerHTML = '<span class="auth-msg" style="color:#ff6b6b">' + users.error + '</span><button onclick="document.getElementById(\'auth-form-box\').innerHTML=\'\'">Закрыть</button>'; return; }
+                    var html = '<div style="margin-top:10px;max-height:400px;overflow:auto"><table style="border-collapse:collapse;width:100%;font-size:13px"><tr style="background:#2d3748"><th style="padding:6px;text-align:left">ID</th><th>Email</th><th>Роль</th><th>Действия</th></tr>';
+                    users.forEach(function(u){
+                      html += '<tr style="border-bottom:1px solid #4a5568"><td>' + u.id + '</td><td>' + (u.email||'') + '</td><td>' + (u.role||'') + '</td><td><button type="button" onclick="window.adminEditUser(' + u.id + ',\'' + (u.email||'').replace(/'/g,"\\'") + '\',\'' + (u.role||'') + '\')">Изменить</button> <button type="button" onclick="window.adminDeleteUser(' + u.id + ')" style="background:#c53030">Удалить</button></td></tr>';
+                    });
+                    html += '</table></div><button type="button" onclick="document.getElementById(\'auth-form-box\').innerHTML=\'\'" style="margin-top:8px">Закрыть</button>';
+                    box.innerHTML = html;
+                  })
+                  .catch(function(){ box.innerHTML = '<span class="auth-msg" style="color:#ff6b6b">Ошибка загрузки</span><button onclick="document.getElementById(\'auth-form-box\').innerHTML=\'\'">Закрыть</button>'; });
+              };
+              window.adminEditUser = function(id, email, role) {
+                var newEmail = prompt('Email:', email || '');
+                if (newEmail === null) return;
+                var newRole = prompt('Роль (user/admin):', role || 'user');
+                if (newRole === null) return;
+                fetch('/admin/users/update/' + id, {
+                  method: 'PUT',
+                  credentials: 'include',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ email: newEmail, role: newRole })
+                }).then(function(r){ return r.json(); })
+                  .then(function(x){ alert(x.error || x.message || 'Обновлено'); if (!x.error) window.showAdminUsers(); })
+                  .catch(function(){ alert('Ошибка'); });
+              };
+              window.adminDeleteUser = function(id) {
+                if (!confirm('Удалить пользователя?')) return;
+                fetch('/admin/users/delete/' + id, { method: 'DELETE', credentials: 'include' })
+                  .then(function(r){ return r.json(); })
+                  .then(function(x){ alert(x.error || x.message || 'Удалено'); if (!x.error) window.showAdminUsers(); })
+                  .catch(function(){ alert('Ошибка'); });
+              };
+              window.authLogout = function() {
+                fetch(api + '/logout', { method: 'GET', credentials: 'include' }).then(function() { location.reload(); });
+              };
+              window.showLoginForm = function() {
+                var box = document.getElementById('auth-form-box');
+                if (!box) return;
+                box.innerHTML = '<form class="auth-form" onsubmit="window.doLogin(event)">' +
+                  '<input type="email" name="email" placeholder="Email" required>' +
+                  '<input type="password" name="password" placeholder="Пароль" required>' +
+                  '<button type="submit">Войти</button>' +
+                  '<button type="button" onclick="document.getElementById(\'auth-form-box\').innerHTML=\'\'">Отмена</button>' +
+                  '</form><span class="auth-msg" id="auth-msg"></span>';
+              };
+              window.showRegisterForm = function() {
+                var box = document.getElementById('auth-form-box');
+                if (!box) return;
+                box.innerHTML = '<form class="auth-form" onsubmit="window.doRegister(event)">' +
+                  '<input type="email" name="email" placeholder="Email" required>' +
+                  '<input type="password" name="password" placeholder="Пароль" required>' +
+                  '<button type="submit">Зарегистрироваться</button>' +
+                  '<button type="button" onclick="document.getElementById(\'auth-form-box\').innerHTML=\'\'">Отмена</button>' +
+                  '</form><span class="auth-msg" id="auth-msg"></span>';
+              };
+              window.doLogin = function(e) {
+                e.preventDefault();
+                var f = e.target;
+                var msg = document.getElementById('auth-msg');
+                msg.textContent = '';
+                fetch(api + '/login', {
+                  method: 'POST',
+                  credentials: 'include',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ email: f.email.value, password: f.password.value })
+                }).then(function(r) { return r.json().then(function(d) { return { ok: r.ok, data: d }; }); })
+                  .then(function(x) {
+                    if (x.ok) { msg.textContent = 'Вход выполнен.'; msg.style.color = '#a8e6cf'; location.reload(); }
+                    else { msg.textContent = x.data.error || 'Ошибка входа'; msg.style.color = '#ff6b6b'; }
+                  }).catch(function() { msg.textContent = 'Ошибка сети'; msg.style.color = '#ff6b6b'; });
+              };
+              window.doRegister = function(e) {
+                e.preventDefault();
+                var f = e.target;
+                var msg = document.getElementById('auth-msg');
+                msg.textContent = '';
+                fetch(api + '/register', {
+                  method: 'POST',
+                  credentials: 'include',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ email: f.email.value, password: f.password.value })
+                }).then(function(r) { return r.json().then(function(d) { return { ok: r.ok, data: d }; }); })
+                  .then(function(x) {
+                    if (x.ok) { msg.textContent = 'Регистрация успешна. Можно войти.'; msg.style.color = '#a8e6cf'; document.getElementById('auth-form-box').innerHTML = ''; }
+                    else { msg.textContent = x.data.error || 'Ошибка'; msg.style.color = '#ff6b6b'; }
+                  }).catch(function() { msg.textContent = 'Ошибка сети'; msg.style.color = '#ff6b6b'; });
+              };
+              fetch(api + '/auth/me', { method: 'GET', credentials: 'include' })
+                .then(function(r) { if (r.ok) return r.json(); throw new Error('not auth'); })
+                .then(showLoggedIn)
+                .catch(showLoggedOut);
+            })();
+            </script><script>!function(l){function e(e){for(var r,t,n=e[0],o=e[1],u=e[2],f=0,i=[];f<n.length;f++)t=n[f],p[t]&&i.push(p[t][0]),p[t]=0;for(r in o)Object.prototype.hasOwnProperty.call(o,r)&&(l[r]=o[r]);for(s&&s(e);i.length;)i.shift()();return c.push.apply(c,u||[]),a()}function a(){for(var e,r=0;r<c.length;r++){for(var t=c[r],n=!0,o=1;o<t.length;o++){var u=t[o];0!==p[u]&&(n=!1)}n&&(c.splice(r--,1),e=f(f.s=t[0]))}return e}var t={},p={2:0},c=[];function f(e){if(t[e])return t[e].exports;var r=t[e]={i:e,l:!1,exports:{}};return l[e].call(r.exports,r,r.exports,f),r.l=!0,r.exports}f.m=l,f.c=t,f.d=function(e,r,t){f.o(e,r)||Object.defineProperty(e,r,{enumerable:!0,get:t})},f.r=function(e){"undefined"!=typeof Symbol&&Symbol.toStringTag&&Object.defineProperty(e,Symbol.toStringTag,{value:"Module"}),Object.defineProperty(e,"__esModule",{value:!0})},f.t=function(r,e){if(1&e&&(r=f(r)),8&e)return r;if(4&e&&"object"==typeof r&&r&&r.__esModule)return r;var t=Object.create(null);if(f.r(t),Object.defineProperty(t,"default",{enumerable:!0,value:r}),2&e&&"string"!=typeof r)for(var n in r)f.d(t,n,function(e){return r[e]}.bind(null,n));return t},f.n=function(e){var r=e&&e.__esModule?function(){return e.default}:function(){return e};return f.d(r,"a",r),r},f.o=function(e,r){return Object.prototype.hasOwnProperty.call(e,r)},f.p="./";var r=window.webpackJsonp=window.webpackJsonp||[],n=r.push.bind(r);r.push=e,r=r.slice();for(var o=0;o<r.length;o++)e(r[o]);var s=n;a()}([])</script><script src="./static/js/1.b8d60a2d.chunk.js"></script><script
+            src="./static/js/main.145a1a91.chunk.js"></script><script>
+(function(){
+  var api = (location.pathname.indexOf('/build20.02/') === 0 || location.pathname === '/build20.02') ? '/build20.02' : '';
+  // Legacy bridge script is disabled: current UI uses backend-app block below.
+  return;
+  var placeholderNames = ['documents', 'photo', 'photos', 'export.pdf', 'letter chunks.doc'];
+  var lastRenderKey = '';
+  function apiUrl(path) {
+    var p = String(path || '');
+    if (p.charAt(0) !== '/') p = '/' + p;
+    return (api || '') + p;
+  }
+  function formatSize(bytes) {
+    var n = Number(bytes || 0);
+    if (!isFinite(n) || n <= 0) return '0 B';
+    var units = ['B', 'KB', 'MB', 'GB'];
+    var i = 0;
+    while (n >= 1024 && i < units.length - 1) { n /= 1024; i++; }
+    return (i === 0 ? Math.round(n) : n.toFixed(2)) + ' ' + units[i];
+  }
+
+  function formatDate(dt) {
+    if (!dt) return '';
+    var d = new Date(String(dt).replace(' ', 'T'));
+    if (isNaN(d.getTime())) return String(dt);
+    return String(d.getDate()).padStart(2, '0') + '.' + String(d.getMonth() + 1).padStart(2, '0') + '.' + d.getFullYear();
+  }
+  function esc(s) {
+    return String(s || '').replace(/[&<>"']/g, function(ch){
+      return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[ch];
+    });
+  }
+  function apiJson(url, method, bodyObj) {
+    return fetch(apiUrl(url), {
+      method: method,
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: bodyObj ? JSON.stringify(bodyObj) : undefined
+    }).then(function(r){
+      return r.json().catch(function(){ return {}; }).then(function(data){
+        return { ok: r.ok, status: r.status, data: data };
+      });
+    });
+  }
+
+  function findFilesTable() {
+    var tables = Array.prototype.slice.call(document.querySelectorAll('table'));
+    for (var i = 0; i < tables.length; i++) {
+      var t = tables[i];
+      var text = (t.textContent || '').toLowerCase();
+      if (text.indexOf('файл') >= 0 && text.indexOf('размер') >= 0) {
+        return t;
+      }
+    }
+    return null;
+  }
+
+  function getActiveFilesEndpoint() {
+    var path = (location.pathname || '').toLowerCase();
+    if (path.indexOf('/allfiles') >= 0) {
+      // Раздел "Список общедоступных файлов" не смешиваем с личными/shared.
+      return null;
+    }
+    if (path.indexOf('/shared') >= 0) {
+      return '/files/shared-with-me';
+    }
+    return '/files/list';
+  }
+
+  function renderFilesIntoTable(files) {
+    var renderKey = JSON.stringify((files || []).map(function(f){
+      return [f.id, f.name, f.size, f.created_at, f.shared_permission || ''];
+    }));
+    if (renderKey === lastRenderKey) return;
+    lastRenderKey = renderKey;
+
+    var table = findFilesTable();
+    if (!table) return;
+    var tbody = table.querySelector('tbody');
+    if (!tbody) {
+      tbody = document.createElement('tbody');
+      table.appendChild(tbody);
+    }
+    tbody.innerHTML = '';
+    (files || []).forEach(function(f){
+      var currentUserId = Number(window.__CURRENT_USER_ID || 0);
+      var ownerId = Number(f.owner_id || f.user_id || 0);
+      var isSharedForCurrent = !!f.shared_permission && ownerId > 0 && currentUserId > 0 && ownerId !== currentUserId;
+      var canRename = !isSharedForCurrent || String(f.shared_permission || '').toLowerCase() === 'write';
+      var canDelete = true;
+      var canShare = !isSharedForCurrent;
+      var actionsHtml = '';
+      if (canRename) {
+        actionsHtml += '<button type="button" data-file-action="rename" data-file-id="' + Number(f.id || 0) + '" data-file-name="' + esc(f.name || '') + '" style="margin-right:6px;margin-bottom:6px;">Переименовать</button>';
+      }
+      if (canDelete) {
+        actionsHtml += '<button type="button" data-file-action="delete" data-file-id="' + Number(f.id || 0) + '" style="margin-right:6px;">' + (isSharedForCurrent ? 'Убрать из моих' : 'Удалить') + '</button>';
+      }
+      if (canShare) {
+        actionsHtml += '<button type="button" data-file-action="share" data-file-id="' + Number(f.id || 0) + '">Поделиться</button>';
+      }
+      if (!actionsHtml) actionsHtml = '<span style="opacity:.7">Только просмотр</span>';
+
+      var tr = document.createElement('tr');
+      tr.innerHTML =
+        '<td>' + esc(f.name || '') + '</td>' +
+        '<td>' + formatSize(f.size) + '</td>' +
+        '<td>' + formatDate(f.created_at) + '</td>' +
+        '<td>' + actionsHtml + '</td>';
+      tbody.appendChild(tr);
+    });
+  }
+
+  function removePlaceholderItems() {
+    var root = document.getElementById('root');
+    if (!root) return;
+    var all = Array.prototype.slice.call(root.querySelectorAll('*'));
+    all.forEach(function(el){
+      var txt = (el.textContent || '').trim().toLowerCase();
+      if (placeholderNames.indexOf(txt) < 0) return;
+      var rowLike = el.closest('tr, li, [role="row"], .row, .file, .folder');
+      if (rowLike && rowLike.parentNode) {
+        rowLike.parentNode.removeChild(rowLike);
+        return;
+      }
+      if (el.parentNode) el.parentNode.removeChild(el);
+    });
+  }
+
+  var navSyncTimer = null;
+
+  function handleFileActionClick(e) {
+    var btn = e.target && e.target.closest ? e.target.closest('[data-file-action]') : null;
+    if (!btn) return;
+    var action = btn.getAttribute('data-file-action');
+    var id = Number(btn.getAttribute('data-file-id') || 0);
+    if (!id) return;
+
+    if (action === 'rename') {
+      var currentName = btn.getAttribute('data-file-name') || '';
+      var newName = prompt('Новое имя файла:', currentName);
+      if (!newName) return;
+      apiJson('/files/rename', 'PUT', { id: id, name: newName }).then(function(x){
+        if (!x.ok) return alert(x.data.error || 'Ошибка переименования');
+        syncFilesFromApi();
+      });
+      return;
+    }
+
+    if (action === 'delete') {
+      if (!confirm('Удалить файл?')) return;
+      fetch(api + '/files/remove/' + id, { method: 'DELETE', credentials: 'include' })
+        .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(d){ return {ok:r.ok,data:d}; }); })
+        .then(function(x){
+          if (!x.ok) return alert(x.data.error || 'Ошибка удаления');
+          syncFilesFromApi();
+        });
+      return;
+    }
+
+    if (action === 'share') {
+      var userEmail = prompt('Email пользователя, которому дать доступ:');
+      if (!userEmail) return;
+      userEmail = String(userEmail).trim();
+      if (!userEmail || userEmail.indexOf('@') < 1) {
+        alert('Введите корректный email');
+        return;
+      }
+      var permission = (prompt('Права (read/write):', 'read') || 'read').toLowerCase();
+      if (permission !== 'read' && permission !== 'write') permission = 'read';
+      fetch(apiUrl('/files/share'), {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ file_id: id, user_email: userEmail, permission: permission })
+      }).then(function(r){ return r.json().catch(function(){ return {}; }).then(function(d){ return {ok:r.ok,data:d}; }); })
+        .then(function(x){
+          alert(x.ok ? 'Доступ выдан' : (x.data.error || 'Ошибка шаринга'));
+        });
+    }
+  }
+
+  function syncFilesFromApi() {
+    var endpoint = getActiveFilesEndpoint();
+    if (!endpoint) {
+      removePlaceholderItems();
+      return;
+    }
+    fetch(apiUrl(endpoint), { method: 'GET', credentials: 'include' })
+      .then(function(r){ return r.json().catch(function(){ return []; }); })
+      .then(function(data){
+        if (Array.isArray(data)) renderFilesIntoTable(data);
+        removePlaceholderItems();
+      })
+      .catch(function(){});
+  }
+
+  function burstSyncFiles() {
+    if (navSyncTimer) clearTimeout(navSyncTimer);
+    navSyncTimer = setTimeout(function(){
+      syncFilesFromApi();
+      removePlaceholderItems();
+    }, 220);
+  }
+
+  function uploadFiles(files) {
+    if (!files || !files.length) return;
+    var done = 0, errs = [];
+    function tryNext() {
+      if (done >= files.length) {
+        if (errs.length) alert('Ошибки: ' + errs.join(', '));
+        else {
+          var btn = document.querySelector('.modal.show .btn-secondary');
+          if (btn) btn.click();
+          burstSyncFiles();
+          location.reload();
+        }
+        return;
+      }
+      var fd = new FormData();
+      fd.append('file', files[done]);
+      fetch(apiUrl('/files/add'), { method: 'POST', credentials: 'include', body: fd })
+        .then(function(r){
+          return r.text().then(function(txt){
+            var data = {};
+            try { data = JSON.parse(txt); } catch (e) { data = { error: txt ? String(txt).slice(0, 160) : 'Некорректный ответ сервера' }; }
+            return { ok:r.ok, data:data, status:r.status };
+          });
+        })
+        .then(function(x){
+          if (x.ok) { done++; tryNext(); }
+          else { errs.push(files[done].name + ': ' + (x.data.error||'ошибка')); done++; tryNext(); }
+        })
+        .catch(function(err){
+          errs.push(files[done].name + ': ошибка сети' + (err && err.message ? ' (' + err.message + ')' : ''));
+          done++;
+          tryNext();
+        });
+    }
+    tryNext();
+  }
+  function onFileSelect(files) {
+    if (files && files.length) uploadFiles(Array.prototype.slice.call(files));
+  }
+  // Надёжный fallback: открываем системный выбор файла при клике по dropzone
+  var fallbackPicker = document.createElement('input');
+  fallbackPicker.type = 'file';
+  fallbackPicker.multiple = true;
+  fallbackPicker.style.display = 'none';
+  document.body.appendChild(fallbackPicker);
+  fallbackPicker.addEventListener('change', function() {
+    if (fallbackPicker.files && fallbackPicker.files.length) {
+      onFileSelect(fallbackPicker.files);
+    }
+    fallbackPicker.value = '';
+  });
+  document.body.addEventListener('change', function(e) {
+    if (e.target && e.target.id === 'b-file') {
+      // Новый фронтенд сам обрабатывает загрузку для b-file.
+      return;
+    }
+    if (e.target && e.target.type === 'file' && e.target.files && e.target.files.length) {
+      onFileSelect(e.target.files);
+      e.target.value = '';
+    }
+  }, true);
+  document.body.addEventListener('click', function(e) {
+    var t = e.target;
+    if (!t) return;
+    if (t.closest && t.closest('#backend-app')) return;
+    if (t.tagName === 'INPUT' && t.type === 'file') return;
+    var zone = t.closest ? t.closest('.dropzone, [class*="dropzone"]') : null;
+    var text = ((t.textContent || '') + ' ' + ((t.parentElement && t.parentElement.textContent) || '')).toLowerCase();
+    var looksLikePicker = text.indexOf('выбрать файлы') >= 0 || text.indexOf('перетащите сюда свои файлы') >= 0;
+    var modalShown = document.querySelector('.modal.show, .modal[style*="display: block"]');
+    if (!modalShown) return;
+    if (!zone && !looksLikePicker) return;
+    e.preventDefault();
+    e.stopPropagation();
+    fallbackPicker.click();
+  }, true);
+  document.body.addEventListener('drop', function(e) {
+    var dropzone = e.target && (e.target.closest ? e.target.closest('.dropzone') : (function(n){ while(n){ if(n.classList&&n.classList.contains('dropzone')) return n; n=n.parentElement; } return null; })(e.target));
+    if (dropzone && e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+      e.preventDefault();
+      e.stopPropagation();
+      onFileSelect(e.dataTransfer.files);
+    }
+  }, true);
+  document.body.addEventListener('dragover', function(e) {
+    if (e.target && (e.target.closest ? e.target.closest('.dropzone') : e.target.classList && e.target.classList.contains('dropzone'))) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'copy';
+    }
+  }, true);
+  document.body.addEventListener('click', handleFileActionClick, true);
+  // При любом клике по навигации/разделам повторно синхронизируем,
+  // чтобы данные подтягивались уже при первом открытии раздела.
+  document.body.addEventListener('click', function(e){
+    var t = e.target;
+    if (!t) return;
+    var clickable = t.closest ? t.closest('a,button,[role="tab"],[data-rbd-draggable-id]') : null;
+    if (!clickable) return;
+    burstSyncFiles();
+    setTimeout(removePlaceholderItems, 120);
+    setTimeout(removePlaceholderItems, 280);
+  }, true);
+  window.addEventListener('popstate', function(){
+    setTimeout(removePlaceholderItems, 120);
+    setTimeout(syncFilesFromApi, 220);
+  });
+  window.addEventListener('hashchange', function(){
+    setTimeout(removePlaceholderItems, 120);
+    setTimeout(syncFilesFromApi, 220);
+  });
+
+  syncFilesFromApi();
+  // Несколько мягких прогонов на старте, без постоянных перерисовок
+  setTimeout(removePlaceholderItems, 50);
+  setTimeout(removePlaceholderItems, 250);
+  setTimeout(syncFilesFromApi, 350);
+  document.body.addEventListener('submit', function(e) {
+    var form = e.target;
+    if (!form || !form.classList || !form.classList.contains('passwordForm')) {
+      if (form && form.closest) form = form.closest('form.passwordForm');
+      if (!form) return;
+    }
+    e.preventDefault();
+    e.stopPropagation();
+    var inputs = form.querySelectorAll('input[type="password"]');
+    var oldP = '', newP = '', repeat = '';
+    if (inputs.length >= 1) oldP = inputs[0].value;
+    if (inputs.length >= 2) newP = inputs[1].value;
+    if (inputs.length >= 3) repeat = inputs[2].value;
+    if (!oldP || !newP) { alert('Заполните поля'); return; }
+    if (newP !== repeat) { alert('Пароли не совпадают'); return; }
+    if (newP.length < 6) { alert('Пароль должен быть не менее 6 символов'); return; }
+    var fd = new FormData();
+    fd.append('old_password', oldP);
+    fd.append('new_password', newP);
+    fetch(apiUrl('/password'), {
+      method: 'POST',
+      credentials: 'include',
+      body: fd
+    }).then(function(r){ return r.json().then(function(d){ return {ok:r.ok, data:d}; }); })
+      .then(function(x){
+        if (x.ok) { alert('Пароль успешно изменён'); form.reset(); }
+        else { alert(x.data.error || 'Ошибка'); }
+      }).catch(function(err){ alert('Ошибка сети. Проверьте, что сервер запущен.'); });
+  }, true);
+})();
+</script><script>
+(function(){
+  var api = (location.pathname.indexOf('/build20.02/') === 0 || location.pathname === '/build20.02') ? '/build20.02' : '';
+  var state = { tab: 'my', me: null, files: [], dirs: [], currentDirId: null, currentDirName: '', inFolder: false };
+
+  function apiUrl(path){ return (api || '') + (path.charAt(0) === '/' ? path : '/' + path); }
+  function fmtSize(bytes){ var n=Number(bytes||0); if(!n) return '0 B'; var u=['B','KB','MB','GB'],i=0; while(n>=1024&&i<u.length-1){n/=1024;i++;} return (i? n.toFixed(2):Math.round(n))+' '+u[i]; }
+  function fmtDate(s){ if(!s) return ''; var d=new Date(String(s).replace(' ','T')); if(isNaN(d.getTime())) return String(s); return String(d.getDate()).padStart(2,'0')+'.'+String(d.getMonth()+1).padStart(2,'0')+'.'+d.getFullYear(); }
+  function esc(s){ return String(s||'').replace(/[&<>"']/g,function(c){return({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c];}); }
+  function json(url, opts){
+    return fetch(apiUrl(url), Object.assign({ credentials:'include' }, opts||{}))
+      .then(function(r){ return r.text().then(function(t){ var d={}; try{d=JSON.parse(t);}catch(e){d={raw:t};} return {ok:r.ok,status:r.status,data:d}; }); });
+  }
+
+  function ensureApp(){
+    if (document.getElementById('backend-app')) return;
+    var el = document.createElement('div');
+    el.id = 'backend-app';
+    el.innerHTML = ''
+      + '<div class="topbar">'
+      + '<button id="b-refresh">Обновить</button>'
+      + '<button id="b-up" style="display:none;">Назад к корню</button>'
+      + '<input id="b-file" type="file" />'
+      + '<button id="b-upload">Загрузить файл</button>'
+      + '<input id="b-dir-name" type="text" placeholder="Новая папка" />'
+      + '<button id="b-dir-add">Создать папку</button>'
+      + '</div>'
+      + '<div class="tabs">'
+      + '<button class="tab-btn active" data-tab="my">Мои файлы</button>'
+      + '<button class="tab-btn" data-tab="shared">Файлы, доступные мне</button>'
+      + '<button class="tab-btn" data-tab="public">Список общедоступных файлов</button>'
+      + '</div>'
+      + '<div id="b-msg" class="msg"></div>'
+      + '<table><thead><tr><th>Файл</th><th>Размер</th><th>Изменено</th><th>Действия</th></tr></thead><tbody id="b-body"></tbody></table>';
+    document.body.appendChild(el);
+  }
+
+  function setMsg(m, ok){ var e=document.getElementById('b-msg'); if(!e) return; e.style.color=ok?'#0b7d3e':'#b00020'; e.textContent=m||''; }
+  function updateTabs(){
+    Array.prototype.forEach.call(document.querySelectorAll('#backend-app .tab-btn'), function(b){
+      b.classList.toggle('active', b.getAttribute('data-tab') === state.tab);
+    });
+    var up = document.getElementById('b-up');
+    if (up) up.style.display = (state.tab === 'my' && state.inFolder && state.currentDirId !== null) ? '' : 'none';
+  }
+
+  function render(){
+    var body = document.getElementById('b-body');
+    if(!body) return;
+    body.innerHTML = '';
+    if (state.tab === 'my') {
+      setMsg(state.inFolder ? ('Папка: ' + (state.currentDirName || '')) : 'Корень', true);
+    }
+    if (state.tab === 'my') {
+      var dirsToRender = state.dirs.filter(function(d){
+        var p = (d.parent_id === null || d.parent_id === undefined) ? null : Number(d.parent_id);
+        var cur = (state.inFolder && state.currentDirId !== null) ? Number(state.currentDirId) : null;
+        return p === cur;
+      });
+      dirsToRender.forEach(function(d){
+        var trd = document.createElement('tr');
+        trd.innerHTML =
+          '<td>📁 ' + esc(d.name || '') + '</td>' +
+          '<td>-</td>' +
+          '<td>' + fmtDate(d.created_at) + '</td>' +
+          '<td>' +
+            '<button data-a="dir-open" data-id="' + Number(d.id || 0) + '" data-name="' + esc(d.name || '') + '" style="margin-right:6px;">Открыть</button>' +
+            '<button data-a="dir-rename" data-id="' + Number(d.id || 0) + '" data-name="' + esc(d.name || '') + '">Переименовать</button> ' +
+            '<button data-a="dir-delete" data-id="' + Number(d.id || 0) + '">Удалить</button>' +
+          '</td>';
+        body.appendChild(trd);
+      });
+    }
+    state.files.forEach(function(f){
+      var ownerId = Number(f.owner_id || f.user_id || 0);
+      var myId = Number((state.me && state.me.id) || 0);
+      var isOwner = myId > 0 && ownerId === myId;
+      var isAdmin = state.me && state.me.role === 'admin';
+      var isShared = state.tab === 'shared';
+      var canRename = isOwner || isAdmin || (isShared && String(f.shared_permission||'').toLowerCase()==='write');
+      var canDelete = true; // backend сам отличит owner/share
+      var canShare = isOwner || isAdmin;
+      var canMove = (state.tab === 'my') || !!isAdmin;
+      var actions = '';
+      if (canRename) actions += '<button data-a="rename" data-id="'+Number(f.id||0)+'" data-name="'+esc(f.name||'')+'">Переименовать</button> ';
+      if (canMove) actions += '<button data-a="move" data-id="'+Number(f.id||0)+'" style="margin-right:6px;">Переместить</button> ';
+      if (canDelete) actions += '<button data-a="delete" data-id="'+Number(f.id||0)+'">'+(isShared?'Убрать из моих':'Удалить')+'</button> ';
+      if (canShare) actions += '<button data-a="share" data-id="'+Number(f.id||0)+'">Поделиться</button>';
+      var tr = document.createElement('tr');
+      tr.innerHTML = '<td>'+esc(f.name||'')+'</td><td>'+fmtSize(f.size)+'</td><td>'+fmtDate(f.created_at)+'</td><td>'+actions+'</td>';
+      body.appendChild(tr);
+    });
+  }
+
+  function loadMe(){
+    return json('/auth/me', {method:'GET'}).then(function(x){ if(x.ok) state.me = x.data; return x; });
+  }
+  function loadFiles(){
+    var endpoint = '/files/list';
+    if (state.tab === 'shared') endpoint = '/files/shared-with-me';
+    if (state.tab === 'public') {
+      if (!state.me || state.me.role !== 'admin') { state.files = []; setMsg('Добавление общедоступных файлов осуществляется администратором', false); render(); return Promise.resolve(); }
+      endpoint = '/files/public-list';
+    }
+    return json(endpoint, {method:'GET'}).then(function(x){
+      if (!x.ok || !Array.isArray(x.data)) { setMsg((x.data&&x.data.error)||('Ошибка '+x.status), false); return; }
+      var me = Number((state.me&&state.me.id)||0);
+      if (state.tab === 'my') state.files = x.data.filter(function(f){ return Number(f.owner_id||f.user_id||0) === me || (state.me&&state.me.role==='admin'); });
+      else if (state.tab === 'shared') state.files = x.data;
+      else state.files = x.data;
+      if (state.tab === 'my') {
+        var cur = (state.inFolder && state.currentDirId !== null) ? Number(state.currentDirId) : null;
+        var knownDirIds = {};
+        (state.dirs || []).forEach(function(d){ knownDirIds[Number(d.id)] = true; });
+        state.files = state.files.filter(function(f){
+          var raw = f.directory_id;
+          var fd = (raw === null || raw === undefined || raw === '' || String(raw).toLowerCase() === 'null') ? null : Number(raw);
+          if (cur === null) {
+            // В "Корне" показываем файлы без папки (NULL/0/пусто)
+            // и файлы, у которых ссылка на папку "осиротела".
+            if (fd === null || fd === 0 || !Number.isFinite(fd)) return true;
+            return !knownDirIds[fd];
+          }
+          return fd === cur;
+        });
+      }
+      setMsg('', true);
+      render();
+    });
+  }
+
+  function loadDirs(){
+    if (state.tab !== 'my') { state.dirs = []; return Promise.resolve(); }
+    return json('/directories/list', {method:'GET'}).then(function(x){
+      if (!x.ok || !Array.isArray(x.data)) { state.dirs = []; return; }
+      var me = Number((state.me && state.me.id) || 0);
+      state.dirs = x.data.filter(function(d){
+        return Number(d.user_id || 0) === me || (state.me && state.me.role === 'admin');
+      });
+    });
+  }
+
+  function reloadAll(){ updateTabs(); return loadMe().then(function(){ return Promise.all([loadDirs(), loadFiles()]); }); }
+
+  function onClick(e){
+    var tab = e.target.closest ? e.target.closest('.tab-btn[data-tab]') : null;
+    if (tab) {
+      state.tab = tab.getAttribute('data-tab');
+      if (state.tab === 'my') {
+        // По клику на "Мои файлы" всегда открываем корень.
+        state.currentDirId = null;
+        state.currentDirName = '';
+        state.inFolder = false;
+      } else {
+        state.currentDirId = null;
+        state.currentDirName = '';
+        state.inFolder = false;
+      }
+      reloadAll();
+      return;
+    }
+    var act = e.target.closest ? e.target.closest('[data-a]') : null;
+    if (!act) return;
+    var id = Number(act.getAttribute('data-id')||0);
+    var a = act.getAttribute('data-a');
+    if (!id) return;
+    if (a === 'dir-open') {
+      state.currentDirId = id;
+      state.currentDirName = act.getAttribute('data-name') || '';
+      state.inFolder = true;
+      reloadAll();
+      return;
+    }
+    if (a === 'rename') {
+      var n = prompt('Новое имя файла:', act.getAttribute('data-name')||'');
+      if (!n) return;
+      json('/files/rename', {method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id:id,name:n})}).then(function(x){ setMsg(x.ok?'Переименовано':((x.data&&x.data.error)||'Ошибка'), x.ok); reloadAll(); });
+      return;
+    }
+    if (a === 'move') {
+      if (!state.dirs || !state.dirs.length) {
+        alert('Сначала создайте хотя бы одну папку');
+        return;
+      }
+      var list = state.dirs.map(function(d){ return d.name; }).join('\n');
+      var raw = prompt('Введите НАЗВАНИЕ папки, куда переместить файл:\n' + list);
+      if (raw === null) return;
+      raw = String(raw).trim();
+      if (!raw) {
+        alert('Нужно указать название папки');
+        return;
+      }
+      var byName = state.dirs.find(function(d){
+        return String(d.name || '').toLowerCase() === raw.toLowerCase();
+      });
+      if (!byName || !byName.id) {
+        alert('Папка с таким названием не найдена');
+        return;
+      }
+      var dirId = Number(byName.id);
+      json('/files/move', {
+        method:'PUT',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({ file_id:id, directory_id:dirId })
+      }).then(function(x){
+        setMsg(x.ok ? 'Файл перемещён' : ((x.data&&x.data.error)||'Ошибка перемещения'), x.ok);
+        reloadAll();
+      });
+      return;
+    }
+    if (a === 'dir-rename') {
+      var dn = prompt('Новое имя папки:', act.getAttribute('data-name') || '');
+      if (!dn) return;
+      var did = Number(act.getAttribute('data-id') || 0);
+      if (!did) return;
+      json('/directories/rename', {method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id:did,name:dn})})
+        .then(function(x){ setMsg(x.ok?'Папка переименована':((x.data&&x.data.error)||'Ошибка'), x.ok); reloadAll(); });
+      return;
+    }
+    if (a === 'dir-delete') {
+      var ddid = Number(act.getAttribute('data-id') || 0);
+      if (!ddid) return;
+      if (!confirm('Удалить папку?')) return;
+      json('/directories/delete/' + ddid, {method:'DELETE'})
+        .then(function(x){ setMsg((x.data&&x.data.message)||((x.data&&x.data.error)||''), x.ok); reloadAll(); });
+      return;
+    }
+    if (a === 'delete') {
+      if (!confirm('Подтвердите удаление')) return;
+      json('/files/remove/'+id, {method:'DELETE'}).then(function(x){ setMsg((x.data&&x.data.message)||((x.data&&x.data.error)||''), x.ok); reloadAll(); });
+      return;
+    }
+    if (a === 'share') {
+      var email = prompt('Email пользователя:');
+      if (!email) return;
+      email = String(email).trim();
+      if (!email || email.indexOf('@') < 1) {
+        alert('Введите корректный email');
+        return;
+      }
+      // 1) Сначала проверяем email через /files/share c read
+      // (без /user/search, чтобы не ловить "Маршрут не найден")
+      json('/files/share', {
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({file_id:id,user_email:email,permission:'read'})
+      }).then(function(check){
+        if (!check.ok) {
+          var em = (check.data && check.data.error) ? String(check.data.error) : '';
+          if (em.toLowerCase().indexOf('маршрут не найден') >= 0) {
+            em = 'Пользователь с таким email не зарегистрирован';
+          }
+          alert(em || 'Пользователь с таким email не зарегистрирован');
+          return;
+        }
+        // 2) Только если пользователь найден — спрашиваем права
+        var perm = prompt('Права (read/write):', 'read');
+        if (perm === null) return;
+        perm = String(perm).toLowerCase().trim();
+        // Поддержка ввода "read write" и русских слов
+        if (perm.indexOf('write') >= 0 || perm.indexOf('запис') >= 0) {
+          perm = 'write';
+        } else {
+          perm = 'read';
+        }
+        if (perm === 'read') {
+          setMsg('Доступ выдан', true);
+          reloadAll();
+          return;
+        }
+        // 3) Если выбрали write — обновляем права
+        json('/files/share', {
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({file_id:id,user_email:email,permission:'write'})
+        }).then(function(upd){
+          setMsg(upd.ok ? 'Доступ выдан' : ((upd.data&&upd.data.error)||'Ошибка'), upd.ok);
+          reloadAll();
+        });
+      });
+    }
+  }
+
+  function onUpload(){
+    var inp = document.getElementById('b-file');
+    if(!inp) return setMsg('Поле выбора файла не найдено', false);
+    if(!inp.files || !inp.files[0]) {
+      inp.click();
+      return;
+    }
+    var fd = new FormData();
+    fd.append('file', inp.files[0]);
+    // В корень — если папка не открыта, иначе в текущую открытую папку.
+    if (state.inFolder && state.currentDirId !== null && state.currentDirId !== undefined) {
+      fd.append('directory_id', String(state.currentDirId));
+    } else {
+      fd.append('directory_id', '__ROOT__');
+    }
+    fetch(apiUrl('/files/add'), {method:'POST', credentials:'include', body:fd})
+      .then(function(r){ return r.text().then(function(t){ var d={}; try{d=JSON.parse(t);}catch(e){d={raw:t};} return {ok:r.ok,data:d}; }); })
+      .then(function(x){ setMsg(x.ok?'Файл загружен':((x.data&&x.data.error)||'Ошибка загрузки'), x.ok); if(x.ok){ inp.value=''; reloadAll(); } })
+      .catch(function(err){ setMsg('Ошибка сети'+(err&&err.message?' ('+err.message+')':''), false); });
+  }
+
+  function onAddDir(){
+    var inp = document.getElementById('b-dir-name');
+    var name = inp ? (inp.value||'').trim() : '';
+    if(!name) return setMsg('Введите название папки', false);
+    json('/directories/add', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({name:name})})
+      .then(function(x){ setMsg(x.ok?'Папка создана':((x.data&&x.data.error)||'Ошибка'), x.ok); if(x.ok && inp) inp.value=''; if (x.ok) reloadAll(); });
+  }
+
+  function init(){
+    ensureApp();
+    document.body.addEventListener('click', onClick, true);
+    var r = document.getElementById('b-refresh'); if(r) r.onclick = reloadAll;
+    var up = document.getElementById('b-up'); if(up) up.onclick = function(){ state.currentDirId = null; state.currentDirName = ''; state.inFolder = false; reloadAll(); };
+    var u = document.getElementById('b-upload'); if(u) u.onclick = onUpload;
+    var fi = document.getElementById('b-file'); if(fi) fi.onchange = onUpload;
+    var d = document.getElementById('b-dir-add'); if(d) d.onclick = onAddDir;
+    reloadAll();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+</script></body></html>

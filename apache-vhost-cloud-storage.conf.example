@@ -1,0 +1,27 @@
+# Конфигурация виртуального хоста для проекта cloud_storage (XAMPP на Windows)
+# Скопируйте этот блок в файл C:\xampp\apache\conf\extra\httpd-vhosts.conf
+# При необходимости замените путь на ваш каталог проекта (в пути используйте прямые слэши /).
+#
+# После правок перезапустите Apache через панель XAMPP.
+# Добавьте в C:\Windows\System32\drivers\etc\hosts строку:
+#   127.0.0.1    cloud-storage.local www.cloud-storage.local
+
+<VirtualHost *:80>
+    DocumentRoot "C:/Users/user/Desktop/PHP/диплом/build/build09.02"
+    ServerName cloud-storage.local
+    ServerAlias www.cloud-storage.local
+    ErrorLog "logs/cloud-storage.local-error.log"
+    CustomLog "logs/cloud-storage.local-access.log" common
+
+    <Directory "C:/Users/user/Desktop/PHP/диплом/build/build09.02">
+        Options +Indexes +Includes +FollowSymLinks +MultiViews
+        AllowOverride All
+        Require all granted
+        <IfModule mod_rewrite.c>
+            Options -MultiViews
+            RewriteEngine On
+            RewriteCond %{REQUEST_FILENAME} !-f
+            RewriteRule ^(.*)$ /index.php [QSA,L]
+        </IfModule>
+    </Directory>
+</VirtualHost>
